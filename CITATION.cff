@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Please cite the associated paper and this software when using these materials."
+title: "High-order exact-Markov Hermite methods on metric graphs: Nonlinear diffusion and joint inversion"
+type: software
+authors:
+  - family-names: Xu
+    given-names: Jiaqi
+    orcid: "https://orcid.org/0009-0008-8878-7173"
+  - family-names: Liu
+    given-names: Tao
+    orcid: "https://orcid.org/0000-0003-1024-3201"
+version: 1.0.0
+date-released: 2026-12-11
+repository-code: "https://github.com/JiaqiXu7/em-hkc"
