@@ -1,0 +1,200 @@
+# Local energy on the unit interval. z = kappa h.
+exp1:
+  orders: [3, 4, 5]
+  kappa: 1.0
+  tau: 1.0
+  explicit_z_values: [1.0e-06, 1.778279410038923e-06, 3.162277660168379e-06, 5.623413251903491e-06,
+    1.0e-05, 1.778279410038923e-05, 3.1622776601683795e-05, 5.623413251903491e-05, 0.0001, 0.00017782794100389227,
+    0.00031622776601683794, 0.0005623413251903491, 0.001, 0.0017782794100389228, 0.0031622776601683794,
+    0.005623413251903491, 0.01, 0.01778279410038923, 0.03162277660168379, 0.05623413251903491, 0.1,
+    0.1778279410038923, 0.31622776601683794, 0.5623413251903491, 0.64935, 0.65, 0.65065, 0.8991,
+    0.9, 0.9001, 0.9008999999999999, 0.999, 1.0, 1.001, 1.7782794100389228, 3.1622776601683795, 5.623413251903491,
+    10.0]
+  methods: [stable_native, naive_float64, independent_mp_reference]
+
+# Dense comparison and sparse refinement on three parallel edges.
+exp2:
+  graph:
+    n_vertices: 2
+    edges:
+      - [0, 1, 1.0]
+      - [0, 1, 1.3]
+      - [0, 1, 1.7]
+  cycle_flux: [0.6, -0.25, -0.35]
+  reaction_c: 1.0
+  reaction_beta: 1.0
+  state_kappa: 1.5
+  state_tau: 1.0
+  sparse_scaling:
+    order: 5
+    subdivisions: [8, 16, 32, 64, 128, 256, 512]
+  dense_equivalence:
+    alpha3_subdivisions: [8, 16, 32]
+    alpha4_subdivisions: [4, 8]
+    identical_space_and_constraints: true
+    alpha5_subdivisions: [4, 8]
+    alpha5_space: physical_decoupled
+  timing:
+    repeats: 5
+  scaling_order: 5
+  scaling_space: physical_decoupled
+  scaling_closure_order: 2
+  spectral_mp_confirmation: true
+  initialization: zero_cold
+
+# Manufactured solutions with Kirchhoff (a) and Robin (b) conditions.
+exp3:
+  graph:
+    n_vertices: 5
+    edges:
+      - [0, 1, 1.1]
+      - [1, 2, 1.3]
+      - [1, 2, 1.6]
+      - [2, 3, 1.2]
+      - [3, 4, 1.4]
+      - [1, 3, 1.5]
+      - [2, 4, 1.25]
+  subdivisions: [8, 16, 32, 64]
+  state_kappa: 1.5
+  state_tau: 1.0
+  reaction_c: 1.0
+  reaction_beta: 1.0
+  case_a:
+    cycle_flux: [0.0, 0.5, -0.5, 0.4, 0.4, 0.0, -0.4]
+    conductivity: constant_one
+    robin_gamma: [0.0, 0.0, 0.0, 0.0, 0.0]
+    methods:
+      - name: EM_alpha5_closed
+      - name: EM_alpha4_closed
+      - name: EM_alpha4_open
+      - name: EM_alpha3_base
+      - name: P1_FEM
+  case_b:
+    conductivity_edge_offsets: [0.6, 1.8, 0.9, 2.4, 1.2, 0.7, 2.0]
+    conductivity_sine_amplitude: 0.35
+    robin_gamma: [1.2, 0.5, 0.0, 0.8, 1.5]
+    methods:
+      - name: EM_alpha5_closed
+      - name: EM_alpha4_closed
+      - name: P1_FEM
+  flux_error: true
+  quadrature_check_orders: [8, 16]
+
+# Two loads on the same graph. A includes vertex sensors. B uses paired signs.
+exp4:
+  graph:
+    n_vertices: 10
+    edges:
+      - [0, 1, 1.0]
+      - [1, 2, 1.2]
+      - [2, 3, 1.1]
+      - [3, 4, 1.3]
+      - [4, 1, 1.15]
+      - [2, 5, 1.25]
+      - [3, 6, 1.05]
+      - [5, 6, 1.2]
+      - [5, 7, 1.1]
+      - [6, 8, 1.3]
+      - [7, 8, 1.0]
+      - [4, 7, 1.4]
+      - [8, 9, 1.15]
+      - [1, 5, 1.35]
+  inverse_subdivisions: 8
+  state_order: 5
+  coefficient_order: 4
+  state_kappa: 1.0
+  state_tau: 1.0
+  coefficient_kappa: 1.8090512055691013
+  coefficient_base_tau: 1.0
+  reaction_c: 0.5
+  reaction_beta: 1.0
+  endpoint_dpde_closure: true
+  coefficient_vertex_continuity: values_only
+  unknown_robin_vertices: [0, 4, 8, 9]
+  true_robin_values: [1.4, 0.85, 1.1, 1.65]
+  other_robin_values: 0.0
+  truth:
+    formula: linear_endpoint_interpolation_plus_edge_sine
+    vertex_theta: [0.1, 0.35, 0.55, 0.25, -0.2, 0.4, -0.35, -0.15, 0.2, 0.05]
+    edge_bump: [0.25, -0.3, 0.45, -0.4, 0.3, 0.5, -0.45, 0.35, -0.25, 0.4, -0.35, 0.25, -0.2, 0.3]
+    known_analytic_derivatives_for_reference: true
+  loads:
+    count: 2
+    first: 3 + 2.5*sin(pi*s/L + 0.4*e) + 1.5*cos(2*pi*s/L)
+    second: -2.2 + 3*cos(pi*s/L - 0.3*e) + 1.8*sin(2*pi*s/L)
+    edge_indexing: zero_based
+  prior:
+    theta_mean: 0.0
+    theta_target_marginal_std: 0.5
+    eta_mean: 0.0
+    eta_std: 1.0
+  methods: [EM_alpha5_closed, P1_FEM]
+  control:
+    method: EM_alpha4_closed
+    state_order: 4
+    coefficient_order: 4
+    noise_levels: [0.005]
+    seeds: inherit
+  estimators: [fixed_R0]
+  scenes:
+    A:
+      state_subdivisions: 8
+      coefficient_subdivisions: 8
+      observations_per_load: 52
+      sensors:
+        original_vertices: all
+        edge_interior_fractions: [0.23, 0.51, 0.79]
+      noise_levels: [0.005, 0.02, 0.05]
+      signs: [1]
+      seeds: [202601, 202602, 202603, 202604, 202605, 202606, 202607, 202608, 202609, 202610]
+    B:
+      state_subdivisions: 4
+      coefficient_subdivisions: 8
+      observations_per_load: 56
+      sensors:
+        original_vertices: none
+        edge_interior_fractions: [0.13, 0.37, 0.63, 0.87]
+      noise_levels: [0.005, 0.02, 0.05]
+      seeds: [940001, 940002, 940003, 940004, 940005, 940006, 940007, 940008, 940009, 940010]
+      signs: [1, -1]
+      statistics_unit: independent_sign_pair
+      rng: default_rng_SeedSequence([base_seed,noise_index])
+
+# Newton and inverse stopping criteria.
+numerics:
+  forward_max_iterations: 50
+  inverse_max_iterations: 50
+  forward_scaled_constraint_target: 1.0e-10
+  forward_scaled_stationarity_target: 1.0e-09
+  inverse_scaled_gradient_target: 1.0e-06
+
+# Consistency checks before the experiments.
+acceptance:
+  local_block_relative: 5.0e-12
+  local_resolvable_energy_relative: 1.0e-09
+  directional_relative: 2.0e-05
+  quadrature_consistency_relative: 0.001
+  prior_reference_relative: 1.0e-08
+  dense_jet_relative: 1.0e-08
+  dense_energy_relative: 1.0e-08
+
+# Paired differences are averaged over independent seeds.
+accuracy_comparison:
+  numerical_tie_absolute_tolerance: 1.0e-10
+  paired_interval_level: 0.95
+
+# The amplitude anchors are stored with the prior factor.
+prior_calibration:
+  rule: integrated_derivative_variance_over_integrated_value_variance
+  reference_order: 3
+  reference_kappa: 1.5
+  target_order: 4
+  fixed_root_bracket: [1.5, 2.5]
+  quadrature_orders: [32, 64]
+  root_xtol: 1.0e-09
+  root_rtol: 1.0e-12
+  local_decimal_digits: 65
+  match_relative_tolerance: 1.0e-08
+  quadrature_relative_tolerance: 1.0e-08
+  bridge_crosscheck_relative_tolerance: 1.0e-08
+  mean_anchor_variance: 0.25
