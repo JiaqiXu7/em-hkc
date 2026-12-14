@@ -1,12 +1,12 @@
-# Exact-Markov Hermite collocation on metric graphs
+# Exact-Markov Hermite collocation for diffusion and inversion on metric graphs
 
-This repository contains the Python code for *High-order exact-Markov Hermite methods on metric graphs: Nonlinear diffusion and joint inversion* by Jiaqi Xu and Tao Liu.
+Python code for the numerical experiments by Jiaqi Xu and Tao Liu.
 
 Each edge carries its own derivatives at a junction. Only the state value is shared. The [graph assembly](em_hkc/graph.py) assigns those indices, and the [forward solver](em_hkc/forward.py) imposes flux balance and the endpoint equations. For the inverse problem, [both loads](em_hkc/observation.py) use the same conductivity and Robin parameters.
 
 ## Running the examples
 
-Clone this repository or unpack the [source archive](https://github.com/JiaqiXu7/em-hkc/archive/refs/tags/v1.1.0.zip). From the directory containing `reproduce.py`, use Python 3.11 or later. The package versions in [requirements.txt](requirements.txt) were used with Python 3.13.9.
+Clone this repository or unpack the [source archive](https://github.com/JiaqiXu7/em-hkc/archive/refs/tags/v1.1.1.zip). From the directory containing `reproduce.py`, use Python 3.11 or later. The package versions in [requirements.txt](requirements.txt) were used with Python 3.13.9.
 
 ```sh
 python3 -m venv .venv
@@ -22,7 +22,7 @@ python reproduce.py full
 python reproduce.py figures
 ```
 
-The first command runs the numerical checks and all four experiments, including 190 inverse fits. If the calculation stops early, use `python reproduce.py full --resume`. The second command reads the saved arrays and tables, so you can edit a plot without solving the equations again.
+The first command runs the numerical checks and all four experiments, including 190 inverse fits. If the calculation stops early, use `python reproduce.py full --resume`. The second command draws all seven numerical figures from saved arrays and tables. To redraw just the convergence plot, use `python reproduce.py figures --figure 5`.
 
 ## Finding a result
 

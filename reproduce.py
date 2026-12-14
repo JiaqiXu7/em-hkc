@@ -17,7 +17,12 @@ def main():
     parser.add_argument(
         "--resume", action="store_true", help="continue an interrupted full run"
     )
+    parser.add_argument(
+        "--figure", type=int, choices=range(3, 10), help="redraw one numbered figure"
+    )
     args = parser.parse_args()
+    if args.figure is not None and args.action != "figures":
+        parser.error("--figure applies to the figures command.")
     if not args.run_id or args.run_id in (".", "..") or Path(args.run_id).name != args.run_id:
         parser.error("Use a single directory name for --run-id.")
     if args.resume and args.action != "full":
@@ -25,7 +30,7 @@ def main():
     if args.action == "figures":
         from em_hkc.figures import draw
 
-        draw(args.run_id)
+        draw(args.run_id, args.figure)
         return
     if args.action == "algebra":
         from em_hkc.validation import check_algebra
