@@ -1,0 +1,13 @@
+{
+  "table_id": "1c4ce21be4f63909e551a5243a3f7c9e6a71935dfc5c13309843a2f8b13b323f",
+  "generation_dps": 120,
+  "tail_target": 1e-38,
+  "orders": [
+    2,
+    3,
+    4,
+    5
+  ],
+  "key_policy": "exact IEEE float hex, no quantization",
+  "derivation": "ODE variational energy; rational Taylor-defect coordinates; factor and recovery stored as binary64 hi/lo pairs"
+}
