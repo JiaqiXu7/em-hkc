@@ -353,7 +353,7 @@ def uncertainty(run, reports, art):
         uq.to_csv(reports / "uq_plot_data.csv", index=False)
 
 
-def numerical_tables(run, reports, art):
+def numerical_tables(run, reports):
     # Final-point inclusive estimation cost uses the sum per fit, before the median.
     cost = []
     for sc in ["A", "B"]:
@@ -396,22 +396,34 @@ def numerical_tables(run, reports, art):
     (reports / "forward_table.json").write_text(json.dumps(rows, indent=2))
 
 
-def draw(run_id):
+PLOTS = {
+    3: local_energy,
+    4: scaling,
+    5: forward_error,
+    6: flux_error,
+    7: paired_intervals,
+    8: fields,
+    9: uncertainty,
+}
+
+
+def draw(run_id, figure=None):
+    """Render a single figure or the complete set from a saved run."""
     run = root / "results" / run_id
     reports = root / "reports" / run_id
     art = root / "figures" / run_id
-    if not (run / "exp4B.csv").is_file() or not (reports / "accuracy_outcome.csv").is_file():
-        raise FileNotFoundError(f"Run {run_id} has no complete set of experiment tables.")
+    if not run.is_dir():
+        raise FileNotFoundError(
+            f"No saved run at {run}. Check --run-id or run the experiments first."
+        )
     art.mkdir(parents=True, exist_ok=True)
-    for plot in [
-        local_energy,
-        scaling,
-        forward_error,
-        flux_error,
-        paired_intervals,
-        fields,
-        uncertainty,
-        numerical_tables,
-    ]:
-        plot(run, reports, art)
-    print(f"Figures 3 to 9 written to {art}")
+    reports.mkdir(parents=True, exist_ok=True)
+    numbers = PLOTS if figure is None else [figure]
+    for number in numbers:
+        try:
+            PLOTS[number](run, reports, art)
+        except FileNotFoundError as exc:
+            raise FileNotFoundError(f"Figure {number} needs {exc.filename}") from exc
+        print(art / f"Fig{number}.pdf")
+    if figure is None:
+        numerical_tables(run, reports)
