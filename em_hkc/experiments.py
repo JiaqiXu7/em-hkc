@@ -283,3 +283,24 @@ def execute(cfg, args):
                 f"Some cases did not converge. See {run.path / 'completion.json'}"
             )
         run.log(f"Completed {len(keys)} cases in {run.path}")
+
+
+def convergence(cfg, args):
+    """Run the two seven-edge problems in Sections 6.3 and 6.4."""
+    import pandas as pd
+
+    from .benchmarks import expected_cases as forward_cases
+
+    contract(cfg)
+    run = Run(cfg, args)
+    keys = forward_cases(cfg, "exp3")
+    with threadpool_limits(1):
+        exp3(run)
+    records = [json.loads((run.records / f"{key}.json").read_text()) for key in keys]
+    data = pd.DataFrame(records)
+    for name, rows in data.groupby("experiment"):
+        rows.to_csv(run.path / f"{name}.csv", index=False)
+    failed = data.loc[data.status != "success", "case_id"]
+    if not failed.empty:
+        raise RuntimeError(f"Check {failed.tolist()} in {run.records}")
+    print(f"{len(records)} forward problems solved. Results in {run.path}")

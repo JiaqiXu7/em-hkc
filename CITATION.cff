@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "Please cite the associated paper and this software when using these materials."
-title: "Exact-Markov Hermite collocation for diffusion and inversion on metric graphs"
+message: "Please cite the paper if you use this code."
+title: "Sixth-order state and flux accuracy with sparse Hermite collocation on metric graphs"
 type: software
 authors:
   - family-names: Xu
@@ -9,6 +9,6 @@ authors:
   - family-names: Liu
     given-names: Tao
     orcid: "https://orcid.org/0000-0003-1024-3201"
-version: 1.1.1
-date-released: 2026-12-14
+version: 1.2.0
+date-released: 2026-12-19
 repository-code: "https://github.com/JiaqiXu7/em-hkc"

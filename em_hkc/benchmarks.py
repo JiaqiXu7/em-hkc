@@ -52,7 +52,7 @@ def expected_cases(cfg, experiment=None):
             for q in cfg["exp3"]["case_" + label]["methods"]
         ]
     if len(keys) != len(set(keys)):
-        raise ValueError("Duplicate declared cases")
+        raise ValueError("Duplicate experiment identifiers")
     return keys
 
 
@@ -74,7 +74,7 @@ def contract(cfg):
 
 
 def exp1(run):
-    """Compare each dimensionless energy block to its covariance reference (Fig. 3)."""
+    """Compare each dimensionless energy block to its covariance reference (Fig. 3a)."""
     for a in run.cfg["exp1"]["orders"]:
         for i, z in enumerate(z_values(run.cfg)):
             key = f"exp1_a{a}_z{i:02d}"
@@ -122,7 +122,7 @@ def exp1(run):
 
 
 def exp2(run):
-    """Time the three-edge graph and solve the small dense systems (Fig. 4, Table 2)."""
+    """Time the three-edge graph and solve the small dense systems (Fig. 3b, Table 2)."""
     cfg = run.cfg["exp2"]
     g = graph_from(cfg)
     case = Manufactured(g, cfg["cycle_flux"])
@@ -329,7 +329,7 @@ def vertex_compatibility(cfg):
 
 
 def exp3(run):
-    """Measure state and flux errors on the two manufactured problems (Fig. 5)."""
+    """Measure state and flux errors on the two manufactured problems (Fig. 4, Tables 3 and 4)."""
     import pandas as pd
 
     c = run.cfg["exp3"]

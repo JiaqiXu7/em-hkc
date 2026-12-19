@@ -1,12 +1,12 @@
-# Exact-Markov Hermite collocation for diffusion and inversion on metric graphs
+# Sparse Hermite collocation on metric graphs
 
-Python code for the numerical experiments by Jiaqi Xu and Tao Liu.
+Code for *Sixth-order state and flux accuracy with sparse Hermite collocation on metric graphs* by Jiaqi Xu and Tao Liu.
 
-Each edge carries its own derivatives at a junction. Only the state value is shared. The [graph assembly](em_hkc/graph.py) assigns those indices, and the [forward solver](em_hkc/forward.py) imposes flux balance and the endpoint equations. For the inverse problem, [both loads](em_hkc/observation.py) use the same conductivity and Robin parameters.
+At a junction we store one potential and a separate slope for each incident edge. At an interior mesh point the two neighboring intervals share the full Hermite trace. The difference is easiest to see in [`JetSpace`](em_hkc/graph.py). The [Newton equations](em_hkc/forward.py) couple the edge fluxes at the junction. In the [inverse problem](em_hkc/inverse.py), the two loads share a single conductivity field and four Robin coefficients.
 
-## Running the examples
+## Installation
 
-Clone this repository or unpack the [source archive](https://github.com/JiaqiXu7/em-hkc/archive/refs/tags/v1.1.1.zip). From the directory containing `reproduce.py`, use Python 3.11 or later. The package versions in [requirements.txt](requirements.txt) were used with Python 3.13.9.
+Download the [source and input data](https://github.com/JiaqiXu7/em-hkc/releases/latest) or clone this repository. Run the following commands from the directory containing `reproduce.py`. The pinned packages require Python 3.11 or later. We used Python 3.13.9.
 
 ```sh
 python3 -m venv .venv
@@ -15,28 +15,45 @@ python -m pip install -r requirements.txt
 python reproduce.py check-inputs
 ```
 
-On Windows, activate the environment with `.venv\Scripts\activate`. The input check should report `90 observation vectors, 350 cases`. To check the Hermite identities and the indices of the junction equations separately, run `python reproduce.py algebra`.
+On Windows, activate the environment with `.venv\Scripts\activate`. The input check should print `90 observation vectors, 350 cases`.
+
+## The seven-edge example
+
+To see what the endpoint equations change, start with the two forward problems in Sections 6.3 and 6.4.
+
+```sh
+python reproduce.py convergence
+python reproduce.py figures --run-id convergence --figure 4
+python reproduce.py tables --run-id convergence --table 3
+python reproduce.py tables --run-id convergence --table 4
+```
+
+In `figures/convergence/Fig4.pdf`, compare the open and filled squares in panel (c). Both use order four. The filled squares include one extra equation at each end of the seven edges. On the last refinement the flux rate rises from 3.016 to 4.040.
+
+`reports/convergence/Table3.csv` gives relative L² errors. [Table 4](checks/kirchhoff.py) uses the order-five Kirchhoff solution and integrates the squared derivatives with interval arithmetic. The last row of `Table4.csv` gives rates of 6.1047 for the state in broken H² and 6.1046 for the flux in broken H¹.
+
+## All experiments
 
 ```sh
 python reproduce.py full
 python reproduce.py figures
+python reproduce.py tables
+python reproduce.py interfaces
 ```
 
-The first command runs the numerical checks and all four experiments, including 190 inverse fits. If the calculation stops early, use `python reproduce.py full --resume`. The second command draws all seven numerical figures from saved arrays and tables. To redraw just the convergence plot, use `python reproduce.py figures --figure 5`.
+The full run includes the seven-edge example. It writes raw arrays, plots and tables to `results/paper/`, `figures/paper/` and `reports/paper/`. To continue an interrupted run, repeat the first command with `--resume`. Use the same `--run-id` on each command if you choose a different directory name.
 
-## Finding a result
+| Paper | Calculation | Where to look |
+|---|---|---|
+| Table 1 | Edge orientations and lengths | [Graph definitions](experiments.yaml) |
+| Fig. 3, Table 2 | Local energy, dense comparison and sparse factor size | [Benchmarks](em_hkc/benchmarks.py) · `exp1.csv`, `exp2.csv` |
+| Fig. 4, Tables 3–4 | Kirchhoff and Robin problems | [Error integrals](em_hkc/consistency.py) · `exp3a.csv`, `exp3b.csv` |
+| Fig. 5, Tables 5–7 | Two-load recovery and paired differences | [Paired estimates](em_hkc/summaries.py) · `paired_accuracy.csv` |
+| Fig. 6 | Conductivity and both fluxes along the fourteen edges | [First noise pair at 2%](data/README.md) |
+| Fig. 7, Table 8 | Pointwise containment and interval width | [Conditional covariance](em_hkc/inverse.py) · `uq_summary.csv` |
 
-The default run name is `paper`. Use the same `--run-id NAME` with both commands to keep separate runs. Numerical records go to `results/paper/`, summary tables to `reports/paper/`, and plots to `figures/paper/`.
+The numbered CSV files use the units in the paper. In Tables 5–7, `change_pct` is a relative change and the paired limits are in percentage points.
 
-| Paper | Calculation | Files to open |
-| --- | --- | --- |
-| Fig. 3 | Local energy and weak polynomial modes | `results/paper/exp1.csv` |
-| Fig. 4 and Table 2 | Refinement and dense comparison | `results/paper/exp2.csv` |
-| Fig. 5 and Table 3 | State and flux errors on the two manufactured problems | `results/paper/exp3a.csv`, `exp3b.csv` |
-| Figs. 6 and 7, Tables 4 to 6 | Recovery errors and paired differences | `reports/paper/accuracy_outcome.csv` |
-| Fig. 8 | Conductivity and flux for both signs of seed 940001 at 2% noise | [Field reconstruction](em_hkc/figures.py) |
-| Fig. 9 and Table 7 | Pointwise interval containment and width | `reports/paper/uq_summary.csv` |
+Figures 1 and 2 are diagrams. Use `python reproduce.py figures --figure 6` to redraw the two flux profiles or `python reproduce.py tables --table 5` for the interior-sensor comparison. Timings in Figure 4 include model construction and the nonlinear solve, so the horizontal positions in panels (e) and (f) will vary across machines.
 
-The [experiment settings](experiments.yaml) give the graphs, subdivisions and sensor positions. For example, to compare the two methods at 2% noise in layout B, select `scene=B`, `noise=0.02` and `comparison=EM_vs_P1` in `accuracy_outcome.csv`. The four rows correspond to conductivity, Robin parameters, state and flux. Errors are fractions. Multiply the paired limits by 100 to read them in percentage points.
-
-Layout B has ten independent seeds at each noise level. The two opposite noise signs for one seed share the same draw. [The comparison](em_hkc/summaries.py) therefore averages the two errors within a seed before forming a paired interval. The [data notes](data/README.md) describe the row and sensor order.
+For the bounds in Section 6.5, [`interfaces`](checks/interfaces.py) reads the first low-noise fit in A and the positive member of the first pair in B and writes `interfaces_A.json` and `interfaces_B.json`. Check the polynomial identities and endpoint cancellations with `python reproduce.py algebra`.

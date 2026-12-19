@@ -1,4 +1,4 @@
-"""Reduced MAP with a shared calibrated CM prior and GN--Laplace Woodbury UQ."""
+"""Fit both loads to one conductivity and compute conditional intervals."""
 
 from time import perf_counter
 

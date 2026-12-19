@@ -1,1 +1,1 @@
-"""Finite algebraic identities used in the numerical checks."""
+"""Algebraic checks and interval bounds for the Hermite approximation."""

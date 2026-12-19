@@ -1,7 +1,4 @@
-"""Figures 3 to 9 from the CSV tables and saved fields of a completed run."""
-
-import json
-from pathlib import Path
+"""Numerical figures in Section 6."""
 
 import matplotlib
 import numpy as np
@@ -10,17 +7,293 @@ import yaml
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import NullFormatter
+from matplotlib.lines import Line2D
+from matplotlib.ticker import NullFormatter, NullLocator
 
-root = Path(__file__).resolve().parents[1]
-colors = ["#125c8c", "#cc6b32", "#28917c", "#87589a", "#6a6a6a"]
-methods = ["EM_alpha5_closed", "EM_alpha4_closed", "EM_alpha4_open", "EM_alpha3_base", "P1_FEM"]
-names = ["Order 5, closed", "Order 4, closed", "Order 4, open", "Order 3", "P1"]
-markers = ["o", "s", "^", "D", "x"]
-blue = "#125C8C"
-orange = "#CC6B32"
-green = "#28917C"
-gray = "#343A40"
+from .storage import ROOT
+
+
+def frame(file):
+    return pd.read_csv(file, float_precision="round_trip")
+
+
+def read(run, experiment):
+    df = frame(run / f"exp{experiment}.csv")
+    if not df.status.eq("success").all():
+        raise ValueError(f"Check the unsuccessful cases in exp{experiment}.csv")
+    return df
+
+
+blue, red, green, grey = "#09577f", "#bc551c", "#168269", "#4e5357"
+STYLE = {
+    "font.family": "serif",
+    "font.serif": ["STIXGeneral"],
+    "mathtext.fontset": "stix",
+    "font.size": 9.5,
+    "axes.labelsize": 9.5,
+    "axes.titlesize": 10,
+    "xtick.labelsize": 8.7,
+    "ytick.labelsize": 8.7,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.linewidth": 0.6,
+    "legend.fontsize": 9,
+    "legend.frameon": False,
+    "xtick.major.size": 2.8,
+    "ytick.major.size": 2.8,
+    "xtick.major.pad": 2,
+    "ytick.major.pad": 2,
+    "lines.linewidth": 1.12,
+    "lines.markersize": 4,
+    "pdf.fonttype": 42,
+    "axes.labelpad": 2,
+}
+
+
+def style(ax):
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", color="#dae0e4", lw=0.5)
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.yaxis.set_minor_formatter(NullFormatter())
+
+
+def key(fig, handles, labels=None):
+    fig.legend(
+        handles,
+        labels or [h.get_label() for h in handles],
+        loc="upper center",
+        ncol=len(handles),
+        bbox_to_anchor=(0.53, 1.006),
+        columnspacing=1.55,
+        handlelength=1.9,
+        handletextpad=0.5,
+    )
+
+
+def ticks(ax, positions, labels=None):
+    ax.set_xticks(positions, labels or [str(int(n)) for n in positions])
+    ax.xaxis.set_minor_locator(NullLocator())
+
+
+methods = [
+    ("EM_alpha5_closed", r"$\alpha=5$, closed", blue, "o", "-"),
+    ("EM_alpha4_closed", r"$\alpha=4$, closed", red, "s", "-"),
+    ("EM_alpha4_open", r"$\alpha=4$, open", red, "s", "--"),
+    ("EM_alpha3_base", r"$\alpha=3$", green, "^", "-."),
+    ("P1_FEM", "P1", grey, "x", ":"),
+]
+
+
+def energy_and_scaling(run, report):
+    """Local energy on short intervals and sparse scaling on three parallel edges."""
+    loc = read(run, "1")
+    df = read(run, "2")
+    sc = df[df.scaling_member.notna()].sort_values("n")
+    assert len(loc) == 114 and len(sc) == 7
+    fig, axs = plt.subplots(3, 2, figsize=(6.45, 4.24))
+    fig.subplots_adjust(
+        left=0.099, bottom=0.105, right=0.98, top=0.85, hspace=0.36, wspace=0.34
+    )
+    for i, (col, ylabel) in enumerate(
+        zip(
+            ["block_error", "low_mode_energy_error", "identity_residual"],
+            ["Block error", "Weak mode", "Boundary identity"],
+        )
+    ):
+        a = axs[i, 0]
+        for j, (alpha, g) in enumerate(loc.groupby("alpha_u")):
+            g = g.sort_values("z")
+            c, m = [green, red, blue][j], ["^", "s", "o"][j]
+            a.loglog(
+                g.z,
+                g[col],
+                color=c,
+                marker=m,
+                label=rf"$\alpha={int(alpha)}$",
+                ms=2.55,
+                lw=0.78,
+            )
+            if i == 0:
+                a.loglog(g.z, g.naive_error, "x--", color=c, lw=0.8, ms=2.8)
+        a.set_ylabel(ylabel)
+        a.set_xticks(10.0 ** np.arange(-6, 2))
+        if i == 0:
+            a.set_yticks([1, 1e-10, 1e-20, 1e-30])
+        if i < 2:
+            a.tick_params(labelbottom=False)
+        else:
+            a.set_xlabel(r"$z=\kappa h_I$")
+        ax = axs[i, 1]
+        for metric, color, marker, label in [
+            [
+                ("continuous_relative_L2", blue, "o", "State"),
+                ("flux_continuous_relative_L2", red, "s", "Flux"),
+            ],
+            [("factor_nonzeros", blue, "o", "LU")],
+            [("total_seconds", green, "^", "Wall time")],
+        ][i]:
+            ax.loglog(sc.n, sc[metric], color=color, marker=marker, ms=3.6, label=label)
+        ticks(ax, sc.n)
+        if i == 0:
+            ax.legend(
+                loc="upper right", handlelength=1.35, borderaxespad=0.13, labelspacing=0.14
+            )
+        ax.set_ylabel(["Relative error", "LU nonzeros", "Median time (s)"][i])
+        if i < 2:
+            ax.tick_params(labelbottom=False)
+        else:
+            ax.set_xlabel(r"Intervals per edge $n$")
+    axs[0, 0].set_title("(a) Local energy", loc="left")
+    axs[0, 1].set_title("(b) Three-edge graph", loc="left")
+    key(
+        fig,
+        [
+            *axs[0, 0].lines[::2],
+            Line2D([], [], color=grey, ls="--", marker="x", label="Direct inversion"),
+        ],
+    )
+    return fig
+
+
+def convergence(run, report):
+    """Use the same four flux errors for mesh, wall-time and system-size comparisons."""
+    fig, axs = plt.subplots(4, 2, figsize=(6.45, 6.36))
+    fig.subplots_adjust(
+        left=0.10, bottom=0.070, right=0.98, top=0.895, hspace=0.53, wspace=0.22
+    )
+    for j, (ex, title) in enumerate(
+        [("3a", "Kirchhoff"), ("3b", "Variable conductivity and Robin coupling")]
+    ):
+        df = read(run, ex)
+        assert len(df) == [20, 12][j]
+        for i, (xname, yname) in enumerate(
+            [
+                ("n", "continuous_relative_L2"),
+                ("n", "flux_continuous_relative_L2"),
+                ("total_seconds", "flux_continuous_relative_L2"),
+                ("system_dimension", "flux_continuous_relative_L2"),
+            ]
+        ):
+            ax = axs[i, j]
+            for code, label, c, m, ls in methods:
+                g = df[df.method == code].sort_values("n")
+                if g.empty:
+                    continue
+                assert list(g.n) == [8, 16, 32, 64]
+                ax.loglog(
+                    g[xname],
+                    g[yname],
+                    marker=m,
+                    color=c,
+                    ls=ls,
+                    mfc="white" if "open" in code else c,
+                    label=label,
+                )
+            ax.set_ylim(3e-12 if i == 0 else 1e-11, 1)
+            ax.set_yticks([1, 1e-3, 1e-6, 1e-9])
+            if i == 0:
+                ax.set_title(title, pad=5)
+            if j == 0:
+                ax.set_ylabel(r"State error $E_u$" if i == 0 else r"Flux error $E_q$")
+            if i < 2:
+                ticks(ax, [8, 16, 32, 64])
+                ax.set_xlim(7.25, 70)
+                ax.set_xlabel(r"Intervals per edge $n$")
+            elif i == 2:
+                ticks(ax, [0.01, 0.03, 0.1, 0.3, 0.8], ["0.01", "0.03", "0.1", "0.3", "0.8"])
+                ax.set_xlim(
+                    min(0.007, df.total_seconds.min() / 1.2),
+                    max(0.9, df.total_seconds.max() * 1.15),
+                )
+                ax.set_xlabel("Model setup and state solve (s)")
+            else:
+                ticks(ax, [50, 100, 300, 1000, 3000, 10000])
+                ax.set_xlim(40, 22000)
+                ax.set_xlabel("Newton system dimension")
+            ax.text(0.032, 0.075, "(" + chr(97 + 2 * i + j) + ")", transform=ax.transAxes)
+    key(fig, list(axs[0, 0].lines))
+    return fig
+
+
+def inverse_errors(run, report):
+    """Layout B uses the mean of the two errors for each seed before pairing methods."""
+    pairs = frame(report / "accuracy_outcome.csv").query('comparison=="EM_vs_P1"')
+    assert len(pairs) == 24
+    fig = plt.figure(figsize=(6.5, 3.85))
+    gs = fig.add_gridspec(
+        2,
+        4,
+        top=0.88,
+        left=0.099,
+        right=0.99,
+        bottom=0.119,
+        wspace=0.42,
+        hspace=0.68,
+        height_ratios=(1.1, 1),
+    )
+    for j, s in enumerate("AB"):
+        ax = fig.add_subplot(gs[0, 2 * j : 2 * j + 2])
+        subset = pairs[(pairs.scene == s) & (pairs.metric == "Eq")].sort_values("noise")
+        for prefix, c, m, label in [
+            ("main", blue, "o", "Hermite"),
+            ("reference", red, "s", "P1"),
+        ]:
+            ax.errorbar(
+                100 * subset.noise,
+                100 * subset[prefix + "_mean"],
+                yerr=100 * subset[prefix + "_SD"],
+                marker=m,
+                color=c,
+                label=label,
+                capsize=2,
+            )
+        ax.set_title(
+            "Mixed sensors (A)" if j == 0 else "Interior sensors (B)", loc="left", pad=5
+        )
+        ticks(ax, [0.5, 2, 5], ["0.5", "2", "5"])
+        ax.set_xlabel("Noise (%)")
+        ax.set_ylim(0, 41)
+        ax.set_yticks([0, 10, 20, 30, 40])
+        if j == 0:
+            ax.set_ylabel(r"$E_q$ (%)")
+        ax.legend(
+            loc="center right",
+            ncol=2,
+            handlelength=1.6,
+            columnspacing=1,
+            borderaxespad=0.5,
+            bbox_to_anchor=(0.98, 0.846 if j == 0 else 0.54),
+        )
+    for k, (metric, label) in enumerate(
+        zip(["Ea", "Egamma", "Eu", "Eq"], [r"$E_a$", r"$E_\gamma$", r"$E_u$", r"$E_q$"])
+    ):
+        a = fig.add_subplot(gs[1, k])
+        a.axvline(0, color=grey, lw=0.8, ls="--")
+        for j, s in enumerate("AB"):
+            g = pairs[(pairs.scene == s) & (pairs.metric == metric)].sort_values("noise")
+            y = np.array([5, 4, 3]) - 3 * j
+            mid = g.mean_difference.to_numpy() * 100
+            a.errorbar(
+                mid,
+                y,
+                xerr=[mid - 100 * g.paired_95_lower, 100 * g.paired_95_upper - mid],
+                fmt=["s", "o"][j],
+                color=[green, blue][j],
+                ms=3.8,
+                capsize=1.9,
+            )
+        a.set_title(label, pad=4)
+        a.set_ylim(-0.5, 5.5)
+        if k == 0:
+            a.set_ylabel("Noise (%)")
+        a.set_yticks(
+            [5, 4, 3, 2, 1, 0], ["A  0.5", "2", "5", "B  0.5", "2", "5"] if k == 0 else [""] * 6
+        )
+        a.tick_params(axis="y", length=0)
+        a.set_xlabel("Difference (pp)")
+        a.margins(x=0.10)
+        a.axhline(2.5, color="#b8bfc3", lw=0.7)
+    return fig
 
 
 PLOT_STYLE = {
@@ -50,380 +323,149 @@ def letter(ax, label):
     )
 
 
-def save(fig, folder, number):
-    for ax in fig.axes:
-        if ax.get_xscale() == "log":
-            ax.xaxis.set_minor_formatter(NullFormatter())
-    for ext in ("pdf", "png"):
-        fig.savefig(folder / f"Fig{number}.{ext}", dpi=220, bbox_inches="tight")
-    plt.close(fig)
-
-
-def local_energy(run, reports, art):
-    with plt.rc_context(PLOT_STYLE):
-        d = pd.read_csv(run / "exp1.csv", float_precision="round_trip")
-        fig, ax = plt.subplots(3, 1, figsize=(4.9, 6.4), layout="constrained")
-        for k, metric in enumerate(
-            ["block_error", "low_mode_energy_error", "identity_residual"]
-        ):
-            for j, (a, g) in enumerate(d.groupby("alpha_u")):
-                g = g.sort_values("z")
-                y = g[metric].to_numpy(float)
-                assert np.all(y > 0)
-                ax[k].loglog(
-                    g.z, y, "o-", ms=3, lw=1, color=colors[j], label=rf"$\alpha={int(a)}$"
-                )
-            if k == 0:
-                for j, (a, g) in enumerate(d.groupby("alpha_u")):
-                    g = g.sort_values("z")
-                    ax[k].loglog(g.z, g.naive_error, "x--", ms=3, lw=0.8, color=colors[j])
-            ax[k].set_xlabel(r"$z=\kappa h$")
-            ax[k].grid(alpha=0.2, which="major")
-            ax[k].set_title(["Energy block", "Weak polynomial mode", "Boundary identity"][k])
-            ax[k].set_ylabel("Relative error")
-            ax[k].legend()
-        save(fig, art, 3)
-
-
-def scaling(run, reports, art):
-    with plt.rc_context(PLOT_STYLE):
-        d = pd.read_csv(run / "exp2.csv")
-        g = d[d.scaling_member.notna()].sort_values("n")
-        fig, ax = plt.subplots(3, 1, figsize=(4.9, 5.8), layout="constrained")
-        for j, col in enumerate(["continuous_relative_L2", "flux_continuous_relative_L2"]):
-            ax[0].loglog(g.n, g[col], "o-", ms=4, color=colors[j], label=["State", "Flux"][j])
-        ax[0].legend()
-        ax[0].set_ylabel("Relative $L^2$ error")
-        ax[0].set_title("Continuous reconstruction")
-        ax[1].loglog(g.n, g.factor_nonzeros, "o-", color=colors[0], ms=4)
-        ax[1].set_ylabel("LU nonzeros")
-        ax[1].set_title("Sparse factor size")
-        ax[2].loglog(g.n, g.total_seconds, "o-", color=colors[2], ms=4)
-        ax[2].set_ylabel("Median time (s)")
-        ax[2].set_title("Assembly and state solve")
-        for a in ax:
-            a.set_xlabel("$n$ (intervals per edge)")
-            a.set_xticks(g.n, [str(int(x)) for x in g.n], rotation=45)
-            a.grid(alpha=0.2)
-        save(fig, art, 4)
-
-
-def forward_error(run, reports, art):
-    with plt.rc_context(PLOT_STYLE):
-        fig, ax = plt.subplots(2, 2, figsize=(4.9, 5.3), layout="constrained")
-        for col, case in enumerate(["exp3a", "exp3b"]):
-            d = pd.read_csv(run / (case + ".csv"))
-            for i, m in enumerate(methods):
-                g = d[d.method == m].sort_values("n")
-                if g.empty:
-                    continue
-                for row, metric in enumerate(
-                    ["continuous_relative_L2", "flux_continuous_relative_L2"]
-                ):
-                    ax[row, col].loglog(
-                        g.n,
-                        g[metric],
-                        marker=markers[i],
-                        color=colors[i],
-                        label=names[i],
-                        ms=4,
-                        lw=1.2,
-                    )
-            for row in range(2):
-                ax[row, col].set_xlabel("$n$ (intervals per edge)")
-                ax[row, col].set_xticks([8, 16, 32, 64], ["8", "16", "32", "64"])
-                ax[row, col].set_ylabel([r"State error $E_u$", r"Flux error $E_q$"][row])
-                ax[row, col].grid(alpha=0.2)
-            ax[0, col].set_title(["Kirchhoff", "Variable diffusion / Robin"][col])
-        handles, labels = ax[0, 0].get_legend_handles_labels()
-        fig.legend(
-            handles, labels, ncol=2, loc="outside lower center", fontsize=10, frameon=False
+def fields(run, report):
+    """Both signs of the first noise pair at 2% in layout B."""
+    gray, orange, blue = "#343A40", "#CC6B32", "#125C8C"
+    with np.load(ROOT / "data/common_evaluation.npz") as z:
+        common = {k: z[k] for k in z.files}
+    with np.load(ROOT / "data/flux_reference.npz") as z:
+        truth_q = z["flux_truth"].reshape(2, -1)
+    edges = yaml.safe_load((run / "frozen_config.yaml").read_text())["exp4"]["graph"]["edges"]
+    lengths = np.array([e[2] for e in edges])
+    assert len(lengths) == 14
+    edge = common["edge"]
+    s = common["s"]
+    x = edge + s / lengths[edge]
+    records = {}
+    for sign in ["plus", "minus"]:
+        for method in ["EM_alpha5_closed", "P1_FEM"]:
+            p = run / "data" / f"exp4B_{method}_fixed_R0_noise0.02_seed940001_sign{sign}.npz"
+            with np.load(p) as z:
+                records[sign, method] = {
+                    "a": z["coefficient_eval"].copy(),
+                    "q": z["flux_eval"].reshape(2, -1).copy(),
+                    "data_id": str(z["data_id"]),
+                }
+        assert (
+            records[sign, "EM_alpha5_closed"]["data_id"] == records[sign, "P1_FEM"]["data_id"]
         )
-        save(fig, art, 5)
-
-
-def flux_error(run, reports, art):
-    with plt.rc_context(PLOT_STYLE):
-        fig, ax = plt.subplots(1, 2, figsize=(4.9, 2.8), layout="constrained")
-        for col, sc in enumerate(["A", "B"]):
-            d = pd.read_csv(run / ("exp4" + sc + ".csv"))
-            for j, m in enumerate(["EM_alpha5_closed", "P1_FEM"]):
-                t = d[d.method == m]
-                if sc == "B":
-                    t = t.groupby(
-                        ["noise", "seed"], as_index=False
-                    ).combined_two_load_flux_relative_L2.mean()
-                g = t.groupby("noise").combined_two_load_flux_relative_L2.agg(["mean", "std"])
-                ax[col].errorbar(
-                    g.index * 100,
-                    g["mean"] * 100,
-                    yerr=g["std"] * 100,
-                    marker=["o", "s"][j],
-                    color=colors[j],
-                    capsize=3,
-                    label=["Order 5", "P1"][j],
+    fig, axs = plt.subplots(
+        3, 2, figsize=(4.9, 5.3), sharex=True, sharey="row", layout="constrained"
+    )
+    for j, sign in enumerate(["plus", "minus"]):
+        for i in range(3):
+            ax = axs[i, j]
+            for e in range(14):
+                sel = edge == e
+                if e % 2 == 0:
+                    ax.axvspan(e, e + 1, color="#EFF2F4", zorder=0)
+                tr = common["coefficient_truth"][sel] if i == 0 else truth_q[i - 1, sel]
+                ax.plot(
+                    x[sel],
+                    tr,
+                    color=gray,
+                    lw=1.25,
+                    label="Reference" if e == 0 else None,
+                    zorder=5,
                 )
-            ax[col].set_title(["Mixed layout A", "Interior layout B"][col])
-            ax[col].set_xlabel("Noise (%)")
-            ax[col].set_ylabel(r"Flux error $E_q$ (%)")
-            ax[col].set_xticks([0.5, 2, 5])
-            ax[col].legend()
-            ax[col].grid(alpha=0.2)
-        save(fig, art, 6)
-
-
-def paired_intervals(run, reports, art):
-    with plt.rc_context(DETAIL_STYLE):
-        # All 24 prescribed main-method/P1 paired comparisons; one axis scale per physical output.
-        d = pd.read_csv(reports / "accuracy_outcome.csv", float_precision="round_trip")
-        d = d[d.comparison == "EM_vs_P1"].copy()
-        assert len(d) == 24
-        metrics = ["Ea", "Egamma", "Eu", "Eq"]
-        mlab = [r"$E_a$", r"$E_\gamma$", r"$E_u$", r"$E_q$"]
-        noises = [0.005, 0.02, 0.05]
-        fig, axs = plt.subplots(4, 2, figsize=(4.9, 6.2), layout="constrained")
-        for i, m in enumerate(metrics):
-            allm = d[d.metric == m]
-            lo = min(0, 100 * allm.paired_95_lower.min())
-            hi = max(0, 100 * allm.paired_95_upper.max())
-            pad = 0.10 * (hi - lo)
-            for j, scene in enumerate(["A", "B"]):
-                ax = axs[i, j]
-                g = d[(d.metric == m) & (d.scene == scene)].set_index("noise")
-                ax.axvline(0, color="#929AA2", lw=0.8, ls="--", zorder=0)
-                for n, y in zip(noises, [2, 1, 0]):
-                    r = g.loc[n]
-                    mean = 100 * r.mean_difference
-                    lower = 100 * r.paired_95_lower
-                    upper = 100 * r.paired_95_upper
-                    c = orange if lower <= 0 <= upper else blue
-                    ax.errorbar(
-                        mean,
-                        y,
-                        xerr=[[mean - lower], [upper - mean]],
-                        fmt="o",
-                        color=c,
-                        mec=c,
-                        mfc="white" if c == orange else c,
-                        ms=4,
-                        capsize=2,
-                        lw=1.15,
-                    )
-                ax.set_xlim(lo - pad, hi + pad)
-                ax.set_ylim(-0.55, 2.55)
-                ax.set_yticks([2, 1, 0], ["0.5%", "2%", "5%"])
-                ax.tick_params(axis="y", length=0)
-                ax.set_axisbelow(True)
-                ax.grid(axis="x", alpha=0.16)
-                ax.set_ylabel(mlab[i] + " · noise")
-                letter(ax, chr(97 + i * 2 + j))
-                if i == 0:
-                    ax.set_title(
-                        "Mixed layout A" if scene == "A" else "Interior layout B", pad=16
-                    )
-                if i == 3:
-                    ax.set_xlabel("Difference (pp)")
-        fig.get_layout_engine().set(h_pad=0.07, w_pad=0.08, hspace=0.05, wspace=0.07)
-        save(fig, art, 7)
-        d.to_csv(reports / "paired_plot_data.csv", index=False)
-
-
-def fields(run, reports, art):
-    with plt.rc_context(DETAIL_STYLE):
-        # Predetermined first antithetic pair in B; middle prescribed noise level, both signs, all edges.
-        with np.load(root / "data/common_evaluation.npz") as z:
-            common = {k: z[k] for k in z.files}
-        with np.load(root / "data/flux_reference.npz") as z:
-            truth_q = z["flux_truth"].reshape(2, -1)
-        edges = yaml.safe_load((run / "frozen_config.yaml").read_text())["exp4"]["graph"][
-            "edges"
-        ]
-        lengths = np.array([e[2] for e in edges])
-        assert len(lengths) == 14
-        edge = common["edge"]
-        s = common["s"]
-        x = edge + s / lengths[edge]
-        records = {}
-        for sign in ["plus", "minus"]:
-            for method in ["EM_alpha5_closed", "P1_FEM"]:
-                p = (
-                    run
-                    / "data"
-                    / f"exp4B_{method}_fixed_R0_noise0.02_seed940001_sign{sign}.npz"
-                )
-                with np.load(p) as z:
-                    records[sign, method] = {
-                        "a": z["coefficient_eval"].copy(),
-                        "q": z["flux_eval"].reshape(2, -1).copy(),
-                        "data_id": str(z["data_id"]),
-                    }
-            assert (
-                records[sign, "EM_alpha5_closed"]["data_id"]
-                == records[sign, "P1_FEM"]["data_id"]
-            )
-        fig, axs = plt.subplots(
-            3, 2, figsize=(4.9, 5.3), sharex=True, sharey="row", layout="constrained"
-        )
-        for j, sign in enumerate(["plus", "minus"]):
-            for i in range(3):
-                ax = axs[i, j]
-                for e in range(14):
-                    sel = edge == e
-                    if e % 2 == 0:
-                        ax.axvspan(e, e + 1, color="#EFF2F4", zorder=0)
-                    tr = common["coefficient_truth"][sel] if i == 0 else truth_q[i - 1, sel]
+                for method, c, ls in [
+                    ("P1_FEM", orange, "--"),
+                    ("EM_alpha5_closed", blue, "-"),
+                ]:
+                    r = records[sign, method]
+                    v = r["a"][sel] if i == 0 else r["q"][i - 1, sel]
                     ax.plot(
                         x[sel],
-                        tr,
-                        color=gray,
-                        lw=1.25,
-                        label="Reference" if e == 0 else None,
-                        zorder=5,
+                        v,
+                        color=c,
+                        lw=0.9,
+                        ls=ls,
+                        label=("P1" if method == "P1_FEM" else "Order 5") if e == 0 else None,
+                        zorder=3 if method == "P1_FEM" else 4,
                     )
-                    for method, c, ls in [
-                        ("P1_FEM", orange, "--"),
-                        ("EM_alpha5_closed", blue, "-"),
-                    ]:
-                        r = records[sign, method]
-                        v = r["a"][sel] if i == 0 else r["q"][i - 1, sel]
-                        ax.plot(
-                            x[sel],
-                            v,
-                            color=c,
-                            lw=0.9,
-                            ls=ls,
-                            label=("P1" if method == "P1_FEM" else "Order 5")
-                            if e == 0
-                            else None,
-                            zorder=3 if method == "P1_FEM" else 4,
-                        )
-                if i > 0:
-                    ax.axhline(0, color="#BBC1C7", lw=0.55, zorder=1)
-                ax.set_xlim(0, 14)
-                ax.set_ylabel(["Conductivity $a$", "Flux $q_1$", "Flux $q_2$"][i])
-                letter(ax, chr(97 + i * 2 + j))
-                ax.set_xticks(np.arange(0, 14, 3) + 0.5, [str(e) for e in range(0, 14, 3)])
-                ax.tick_params(axis="x", labelsize=10, length=2)
-                if i == 2:
-                    ax.set_xlabel("Edge index")
-            axs[0, j].set_title(
-                "Positive noise" if sign == "plus" else "Negative noise", pad=13
+            if i > 0:
+                ax.axhline(0, color="#BBC1C7", lw=0.55, zorder=1)
+            ax.set_xlim(0, 14)
+            ax.set_ylabel(["Conductivity $a$", "Flux $q_1$", "Flux $q_2$"][i])
+            letter(ax, chr(97 + i * 2 + j))
+            ax.set_xticks(np.arange(0, 14, 3) + 0.5, [str(e) for e in range(0, 14, 3)])
+            ax.tick_params(axis="x", labelsize=10, length=2)
+            if i == 2:
+                ax.set_xlabel("Edge index")
+        axs[0, j].set_title("Positive noise" if sign == "plus" else "Negative noise", pad=13)
+    handles, labels = axs[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, ncol=3, loc="outside lower center", frameon=False)
+    return fig
+
+
+def uncertainty(run, report):
+    """Empirical containment and mean interval width on the physical scale."""
+    uq = frame(report / "uq_summary.csv")
+    fig, axs = plt.subplots(1, 4, figsize=(6.52, 1.77))
+    fig.subplots_adjust(left=0.06, right=0.988, wspace=0.43, bottom=0.235, top=0.68)
+    for i, field in enumerate(
+        [
+            "a_containment",
+            "gamma_containment",
+            "a_mean_interval_width",
+            "gamma_mean_interval_width",
+        ]
+    ):
+        ax = axs[i]
+        for j, s in enumerate("AB"):
+            g = uq.query("scene==@s").sort_values("noise")
+            ax.plot(
+                100 * g.noise,
+                g[field] * (100 if i < 2 else 1),
+                marker=["s", "o"][j],
+                color=[green, blue][j],
+                label="Layout " + s,
             )
-        handles, labels = axs[0, 0].get_legend_handles_labels()
-        fig.legend(handles, labels, ncol=3, loc="outside lower center", frameon=False)
-        save(fig, art, 8)
-
-
-def uncertainty(run, reports, art):
-    with plt.rc_context(DETAIL_STYLE):
-        # Conditional calibration: fixed summaries, no spatial-independence assumption.
-        uq = pd.read_csv(reports / "uq_summary.csv", float_precision="round_trip")
-        assert len(uq) == 6
-        fig, axs = plt.subplots(2, 2, figsize=(4.9, 4.9), layout="constrained")
-        for j, (contain, width, title) in enumerate(
+        if i < 2:
+            ax.axhline(95, ls="--", lw=0.9, color=grey, label="Nominal 95%")
+            ax.set_ylim(84, 101.3)
+            ax.set_yticks([85, 90, 95, 100])
+        else:
+            ax.set_ylim(bottom=0)
+        ticks(ax, [0.5, 2, 5], ["0.5", "2", "5"])
+        ax.set_xlabel("Noise (%)")
+        ax.set_title(
             [
-                ("a_containment", "a_mean_interval_width", "Conductivity"),
-                ("gamma_containment", "gamma_mean_interval_width", "Robin coefficient"),
-            ]
-        ):
-            for sc, c, m in [("A", green, "s"), ("B", blue, "o")]:
-                g = uq[uq.scene == sc].sort_values("noise")
-                x = 100 * g.noise.to_numpy()
-                axs[0, j].plot(
-                    x, 100 * g[contain], marker=m, color=c, label=f"Layout {sc}", ms=4
-                )
-                axs[1, j].plot(x, g[width], marker=m, color=c, label=f"Layout {sc}", ms=4)
-            axs[0, j].axhline(95, color=gray, lw=0.85, ls="--", label="Nominal 95%")
-            axs[0, j].set_ylim(82, 101)
-            axs[0, j].set_title(title, pad=12)
-            axs[0, j].set_ylabel("Containment (%)")
-            axs[1, j].set_ylabel("Mean interval width")
-            for i in [0, 1]:
-                axs[i, j].set_xticks([0.5, 2, 5], ["0.5", "2", "5"])
-                axs[i, j].set_xlabel("Noise (%)")
-                axs[i, j].grid(alpha=0.15)
-                letter(axs[i, j], chr(97 + i * 2 + j))
-
-            axs[1, j].set_ylim(bottom=0)
-        handles, labels = axs[0, 0].get_legend_handles_labels()
-        fig.legend(
-            handles, labels, ncol=3, loc="outside lower center", frameon=False, fontsize=10
+                r"$a$ containment (%)",
+                r"$\gamma$ containment (%)",
+                r"$a$ width",
+                r"$\gamma$ width",
+            ][i]
         )
-        save(fig, art, 9)
-        uq.to_csv(reports / "uq_plot_data.csv", index=False)
-
-
-def numerical_tables(run, reports):
-    # Final-point inclusive estimation cost uses the sum per fit, before the median.
-    cost = []
-    for sc in ["A", "B"]:
-        d = pd.read_csv(run / ("exp4" + sc + ".csv"))
-        d["estimation_seconds"] = d.MAP_seconds + d.final_recompute_seconds
-        for (m, n), g in d.groupby(["method", "noise"]):
-            cost.append(
-                dict(
-                    scene=sc,
-                    method=m,
-                    noise=n,
-                    median_estimation_seconds=float(g.estimation_seconds.median()),
-                    median_uq_seconds=float(g.UQ_seconds.median()),
-                    fits=len(g),
-                )
-            )
-    (reports / "cost_summary.json").write_text(json.dumps(cost, indent=2))
-    # Compact finest-grid table with state and flux empirical rates.
-    rows = []
-    for case in ["exp3a", "exp3b"]:
-        d = pd.read_csv(run / (case + ".csv"))
-        for m in methods:
-            g = d[d.method == m].sort_values("n")
-            if g.empty:
-                continue
-            a, b = g.iloc[-2], g.iloc[-1]
-            rows.append(
-                dict(
-                    problem=case,
-                    method=m,
-                    n=int(b.n),
-                    Eu=b.continuous_relative_L2,
-                    Eq=b.flux_continuous_relative_L2,
-                    rate_u=float(np.log2(a.continuous_relative_L2 / b.continuous_relative_L2)),
-                    rate_q=float(
-                        np.log2(a.flux_continuous_relative_L2 / b.flux_continuous_relative_L2)
-                    ),
-                )
-            )
-    (reports / "forward_table.json").write_text(json.dumps(rows, indent=2))
+    key(fig, list(axs[0].lines))
+    return fig
 
 
 PLOTS = {
-    3: local_energy,
-    4: scaling,
-    5: forward_error,
-    6: flux_error,
-    7: paired_intervals,
-    8: fields,
-    9: uncertainty,
+    3: energy_and_scaling,
+    4: convergence,
+    5: inverse_errors,
+    6: fields,
+    7: uncertainty,
 }
 
 
 def draw(run_id, figure=None):
-    """Render a single figure or the complete set from a saved run."""
-    run = root / "results" / run_id
-    reports = root / "reports" / run_id
-    art = root / "figures" / run_id
-    if not run.is_dir():
-        raise FileNotFoundError(
-            f"No saved run at {run}. Check --run-id or run the experiments first."
-        )
-    art.mkdir(parents=True, exist_ok=True)
-    reports.mkdir(parents=True, exist_ok=True)
-    numbers = PLOTS if figure is None else [figure]
-    for number in numbers:
-        try:
-            PLOTS[number](run, reports, art)
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(f"Figure {number} needs {exc.filename}") from exc
-        print(art / f"Fig{number}.pdf")
-    if figure is None:
-        numerical_tables(run, reports)
+    run = ROOT / "results" / run_id
+    reports = ROOT / "reports" / run_id
+    folder = ROOT / "figures" / run_id
+    folder.mkdir(parents=True, exist_ok=True)
+    for number in PLOTS if figure is None else [figure]:
+        plot = PLOTS[number]
+        with plt.rc_context(DETAIL_STYLE if number == 6 else STYLE):
+            fig = plot(run, reports)
+            if number != 6:
+                for ax in fig.axes:
+                    style(ax)
+            options = {"bbox_inches": "tight"}
+            if number != 6:
+                options["pad_inches"] = 0.045
+            for ext in ("pdf", "png"):
+                fig.savefig(folder / f"Fig{number}.{ext}", dpi=220, **options)
+            plt.close(fig)
+        print(folder / f"Fig{number}.pdf")

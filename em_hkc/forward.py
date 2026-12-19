@@ -1,4 +1,4 @@
-"""Native-order nonlinear graph states with complete five-block DD iterates."""
+"""Hermite collocation for nonlinear diffusion with Kirchhoff or Robin junctions."""
 
 from dataclasses import dataclass
 from time import perf_counter
@@ -49,7 +49,7 @@ class EMModel:
     ):
         start = perf_counter()
         if spectral and alpha > 4:
-            raise ValueError("alpha5 uses the declared physical edge-decoupled space")
+            raise ValueError("Order five uses independent edge slopes at each vertex.")
         self.graph = graph
         self.space = JetSpace(graph, ns, alpha, kappa)
         self.n = self.space.n

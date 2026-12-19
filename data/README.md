@@ -1,13 +1,15 @@
-# Observation vectors
+# The two sensor layouts
 
-Each row of `observations_A.npz` or `observations_B.npz` is a complete two-load experiment. The first half of `y` belongs to load 1 and the second half to load 2. Within each half, edge points follow the edge order in [experiments.yaml](../experiments.yaml).
+Each row of `y` contains both loads, with the first load occupying the first half of the row. Within a load, the interior points follow the edge numbering in [Table 1](../experiments.yaml). Positions are fractions of the edge length.
 
-| Layout | Rows | Sensors per load | Order |
-| --- | ---: | ---: | --- |
-| A | 30 | 52 | Ten vertices, then three positions per edge at 0.23, 0.51 and 0.79 of the edge length |
-| B | 60 | 56 | Four positions per edge at 0.13, 0.37, 0.63 and 0.87 of the edge length |
+| Layout | Rows | Entries per load | Sensor order |
+|---|---:|---:|---|
+| A | 30 | 52 | All ten vertices, then 0.23, 0.51 and 0.79 on each edge |
+| B | 60 | 56 | 0.13, 0.37, 0.63 and 0.87 on each edge |
 
-To inspect the pair used in Fig. 8, run this from the repository root.
+## The two columns of Figure 6
+
+From the repository root, select the positive and negative draws for the first pair at 2% noise.
 
 ```python
 import numpy as np
@@ -15,12 +17,16 @@ import numpy as np
 with np.load("data/observations_B.npz") as obs:
     pair = (obs["seed"] == 940001) & (obs["noise"] == 0.02)
     for i in np.flatnonzero(pair):
-        load_1, load_2 = np.split(obs["y"][i], 2)
-        print(obs["sign"][i], load_1.shape, load_2.shape)
+        first, second = np.split(obs["y"][i], 2)
+        print(obs["sign"][i], first.shape, second.shape)
 ```
 
-`noise` is relative to the root mean square of the clean observations. The row satisfies `y = clean + sigma * standard_normal`. In B, `standard_normal` already includes the sign. In A, a seed uses the same standardized vector at each noise level.
+The two rows share the same noiseless observations. For each method we compute the two errors separately and average them within a pair. This gives ten independent values per noise level in Table 5. In Table 6, the ten independent draws in layout A each contribute one error per method.
 
-The code evaluates state and flux errors at the 7,168 weighted points in `common_evaluation.npz`. The reference fluxes for the two loads are in `flux_reference.npz`. The order-four log-conductivity and four log-Robin coefficients share the triangular prior factor in `prior_factor.npz`. Its 108 evaluation locations and scale are recorded in `frozen_prior.json`.
+`sigma` is the relative noise level times the root mean square of the clean observations. In both files, `y = clean + sigma * standard_normal` for a single row. The sign is already included in `standard_normal`.
 
-`kernel.npz` stores the local factors and reconstruction coefficients used by [kernel.py](../em_hkc/kernel.py). The two parts of each coefficient are used together in double-double arithmetic.
+## Field evaluation
+
+The two methods use the same 7,168 weighted points per load in `common_evaluation.npz`. The reference fluxes are in `flux_reference.npz`. The 108 conductivity queries and four Robin values in Table 8 use the common prior factor in `prior_factor.npz`. The anchor locations and variance scale are in `frozen_prior.json`.
+
+[`kernel.py`](../em_hkc/kernel.py) reads the local energy and reconstruction coefficients from `kernel.npz`. Each coefficient has a high and a low part for double-double arithmetic.

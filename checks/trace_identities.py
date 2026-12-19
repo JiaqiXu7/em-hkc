@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exact source-jet recurrence, polynomial reproduction and actual factor ordering."""
+"""Source derivatives, polynomial reproduction and the order of the local factors."""
 
 import csv
 import json

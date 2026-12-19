@@ -1,7 +1,6 @@
-"""Data-free calibration of the continuous value-glued graph CM prior.
+"""Calibrate the conductivity prior by its integrated slope and value variances.
 
-Only the graph, prior specification and fixed physical anchors enter calibration.
-Original-edge endpoint covariance is supplemented by the full Matérn bridge.
+The variance inside an edge includes the conditional Matérn bridge.
 """
 
 import copy
@@ -153,7 +152,7 @@ class ContinuousPrior:
 
 
 def calibrate(graph, spec, anchors):
-    """Solve the declared scalar equation without observing any inverse data."""
+    """Match the ratio of integrated slope and value variances across kernel orders."""
     inputs = dict(
         graph=graph_spec(graph), spec=copy.deepcopy(spec), anchors=[list(p) for p in anchors]
     )
@@ -235,7 +234,7 @@ def calibrate(graph, spec, anchors):
     )
     result["calibration_id"] = identity(result)
     if not result["passed"]:
-        raise ArithmeticError("Continuous prior calibration failed its declared tolerance")
+        raise ArithmeticError("Prior calibration did not meet the specified tolerances")
     return result
 
 

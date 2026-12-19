@@ -1,4 +1,4 @@
-"""Declared dense covariance references, with independent MP fallback for order five."""
+"""Dense kernel solves for the three parallel edges in Table 2."""
 
 from time import perf_counter
 
